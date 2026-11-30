@@ -996,8 +996,14 @@ window.addEventListener('afterprint', function() {
       <div><label>Pallets (qty)</label><input type="number" id="wzQty" min="1" step="1" value="1" oninput="calcNmfc()"></div>
     </div>
     <div class="row">
-      <div><label>Product weight per pallet (lb, excl. pallet)</label><input type="number" id="wzWt" min="0" step="0.1" oninput="calcNmfc()"></div>
-      <div><label><input type="checkbox" id="wzPalIncl" checked onchange="calcNmfc()"> Pallet weight is included in the weight above</label></div>
+      <div><label>Weight per pallet (lb)</label><input type="number" id="wzWt" min="0" step="0.1" oninput="calcNmfc()"></div>
+      <div><label><input type="checkbox" id="wzPalIncl" checked onchange="togglePalType(); calcNmfc()"> Pallet is included in the weight above</label>
+        <div id="wzPalTypeWrap" style="display:none;margin-top:6px;"><label>Pallet type</label>
+          <select id="wzPalType" onchange="calcNmfc()" style="width:100%;padding:5px;font-size:14px;">
+            <option value="35">HT (35 lb)</option>
+            <option value="40">Non-HT (40 lb)</option>
+            <option value="67">9-block (67 lb)</option>
+          </select></div></div>
     </div>
     <div class="row">
       <div><label>Length (in)</label><input type="number" id="wzL" min="0" step="0.1" oninput="calcNmfc()"></div>
@@ -1005,7 +1011,7 @@ window.addEventListener('afterprint', function() {
     </div>
     <div class="row">
       <div><label>Height (in, include pallet height)</label><input type="number" id="wzH" min="0" step="0.1" oninput="calcNmfc()"></div>
-      <div><label>Standard pallet weight (lb)</label><input type="number" id="wzPalStd" min="0" step="0.1" oninput="savePalStd(); calcNmfc()"><div class="note">Used only when the box above is unchecked. Saved on this computer.</div></div>
+      <div></div>
     </div>
     <div class="res" id="wzRes">Enter dims and weight to calculate.</div>
     <div class="note">Density follows Estes's calculator: total weight / total cube, with pallet height included. Estes may reweigh and re-measure after pickup. The class table is from NMFC 73260 and 57310 summaries, not the official NMFC; verify before relying on it.</div>
@@ -1038,16 +1044,13 @@ window.addEventListener('afterprint', function() {
   ];
   var wzResult = null;
 
-  function palStd() { try { return localStorage.getItem('bolPalletStdLb') || ''; } catch (e) { return ''; } }
-  function savePalStd() {
-    var v = document.getElementById('wzPalStd').value;
-    try { localStorage.setItem('bolPalletStdLb', v); } catch (e) {}
+  function togglePalType() {
+    document.getElementById('wzPalTypeWrap').style.display = document.getElementById('wzPalIncl').checked ? 'none' : 'block';
   }
 
   var wzRow = null;
   function openNmfcWizard(row) {
     wzRow = row || document.querySelector('#commodityTable tbody tr');
-    document.getElementById('wzPalStd').value = palStd();
     document.getElementById('nmfcWiz').classList.add('open');
     calcNmfc();
   }
@@ -1057,14 +1060,13 @@ window.addEventListener('afterprint', function() {
     var n = function (id) { return parseFloat(document.getElementById(id).value); };
     var qty = n('wzQty'), wt = n('wzWt'), L = n('wzL'), W = n('wzW'), H = n('wzH');
     var palIncl = document.getElementById('wzPalIncl').checked;
-    var palLb = n('wzPalStd');
+    var palLb = parseFloat(document.getElementById('wzPalType').value);
     var isSupp = document.getElementById('wzType').value === 'supp';
     var out = document.getElementById('wzRes');
     var apply = document.getElementById('wzApply');
     wzResult = null; apply.disabled = true;
 
     if (!(qty > 0 && wt > 0 && L > 0 && W > 0 && H > 0)) { out.textContent = 'Enter dims and weight to calculate.'; return; }
-    if (!palIncl && !(palLb > 0)) { out.innerHTML = 'Enter the standard pallet weight (lb) below, since the pallet is not included in the weight.'; return; }
 
     var perPalletLb = palIncl ? wt : wt + palLb;
     var totalWt = qty * perPalletLb;
