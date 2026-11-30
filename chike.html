@@ -141,6 +141,14 @@
   #nmfcWiz .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
   #nmfcWiz .btns button { padding:8px 14px; font-size:14px; }
   #nmfcWiz .note { font-size:11px; color:#555; margin-top:8px; }
+
+  #nmfcAsk { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10000; align-items:center; justify-content:center; }
+  #nmfcAsk.open { display:flex; }
+  #nmfcAsk .box { background:#fff; border:2px solid var(--navy); border-radius:8px; padding:18px 20px; width:min(420px,92vw); font-size:15px; }
+  #nmfcAsk h2 { margin:0 0 8px; font-size:17px; color:var(--navy); }
+  #nmfcAsk p { margin:0 0 14px; color:#333; }
+  #nmfcAsk .btns { display:flex; gap:8px; justify-content:flex-end; }
+  #nmfcAsk .btns button { padding:8px 14px; font-size:14px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.12.1/html2pdf.bundle.min.js"></script></head>
 
@@ -966,92 +974,116 @@ window.addEventListener('afterprint', function() {
   });
 </script>
 
+<div id="nmfcAsk" class="no-print">
+  <div class="box">
+    <h2>NMFC / Class</h2>
+    <p>Use the wizard or enter manually?</p>
+    <div class="btns">
+      <button class="secondary" onclick="askManual()">Enter manually</button>
+      <button id="askWizard" onclick="askWizard()">Use the wizard</button>
+    </div>
+  </div>
+</div>
 <div id="nmfcWiz" class="no-print">
   <div class="box">
     <h2>NMFC / Class Wizard</h2>
     <div class="row">
-      <div><label>Pallets (qty)</label><input type="number" id="wzQty" oninput="calcNmfc()" min="1" step="1" value="1"></div>
-      <div><label>Pallet weight (lb, each)</label><input type="number" id="wzWt" oninput="calcNmfc()" min="0" step="0.1"></div>
+      <div><label>Product</label>
+        <select id="wzType" onchange="calcNmfc()" style="width:100%;padding:5px;font-size:14px;">
+          <option value="bev">Beverage mix (NMFC 73260)</option>
+          <option value="supp">Dietary supplement (NMFC 57310)</option>
+        </select></div>
+      <div><label>Pallets (qty)</label><input type="number" id="wzQty" min="1" step="1" value="1" oninput="calcNmfc()"></div>
     </div>
     <div class="row">
-      <div><label>Length (in)</label><input type="number" id="wzL" oninput="calcNmfc()" min="0" step="0.1"></div>
-      <div><label>Width (in)</label><input type="number" id="wzW" oninput="calcNmfc()" min="0" step="0.1"></div>
+      <div><label>Product weight per pallet (lb, excl. pallet)</label><input type="number" id="wzWt" min="0" step="0.1" oninput="calcNmfc()"></div>
+      <div><label><input type="checkbox" id="wzPalIncl" checked onchange="calcNmfc()"> Pallet weight is included in the weight above</label></div>
     </div>
     <div class="row">
-      <div><label>Height (in, include pallet height)</label><input type="number" id="wzH" oninput="calcNmfc()" min="0" step="0.1"></div>
-      <div><label><input type="checkbox" id="wzSupp" onchange="calcNmfc()"> This is a supplement</label>
-        <div class="note">Unchecked = beverage mix (NMFC 73260).</div></div>
+      <div><label>Length (in)</label><input type="number" id="wzL" min="0" step="0.1" oninput="calcNmfc()"></div>
+      <div><label>Width (in)</label><input type="number" id="wzW" min="0" step="0.1" oninput="calcNmfc()"></div>
+    </div>
+    <div class="row">
+      <div><label>Height (in, include pallet height)</label><input type="number" id="wzH" min="0" step="0.1" oninput="calcNmfc()"></div>
+      <div><label>Standard pallet weight (lb)</label><input type="number" id="wzPalStd" min="0" step="0.1" oninput="savePalStd(); calcNmfc()"><div class="note">Used only when the box above is unchecked. Saved on this computer.</div></div>
     </div>
     <div class="res" id="wzRes">Enter dims and weight to calculate.</div>
-    <div class="note">Density method follows Estes's calculator: total weight / total cube, with pallet height included. Estes may reweigh and re-measure after pickup.</div>
+    <div class="note">Density follows Estes's calculator: total weight / total cube, with pallet height included. Estes may reweigh and re-measure after pickup. The class table is from NMFC 73260 and 57310 summaries, not the official NMFC; verify before relying on it.</div>
     <div class="btns">
-      <button class="secondary" onclick="closeNmfcWizard()">Cancel</button>
       <button class="secondary" onclick="closeNmfcWizard()">Enter manually</button>
+      <button class="secondary" onclick="closeNmfcWizard()">Cancel</button>
       <button id="wzApply" onclick="applyNmfc()" disabled>Apply to commodity row</button>
     </div>
   </div>
 </div>
 
 <script>
-  // NMFC 73260 density scale (current item, per NMFTA 2024 analysis; verify against official NMFC)
-  var NMFC_73260 = [
-    { sub: 1,  min: 0,    max: 1,    cls: 400 },
-    { sub: 2,  min: 1,    max: 2,    cls: 300 },
-    { sub: 3,  min: 2,    max: 4,    cls: 250 },
-    { sub: 4,  min: 4,    max: 6,    cls: 175 },
-    { sub: 5,  min: 6,    max: 8,    cls: 125 },
-    { sub: 6,  min: 8,    max: 10,   cls: 100 },
-    { sub: 7,  min: 10,   max: 12,   cls: 92.5 },
-    { sub: 8,  min: 12,   max: 15,   cls: 85 },
-    { sub: 9,  min: 15,   max: 22.5, cls: 70 },
-    { sub: 10, min: 22.5, max: 30,   cls: 65 },
-    { sub: 11, min: 30,   max: Infinity, cls: 60 }
+  // Density scales (class by density). 73260 = 11 subs (NMFTA 2024 analysis). 57310 = 13 subs (third-party summary; verify).
+  var SCALE_73260 = [
+    { sub: 1, min: 0, max: 1, cls: 400 }, { sub: 2, min: 1, max: 2, cls: 300 },
+    { sub: 3, min: 2, max: 4, cls: 250 }, { sub: 4, min: 4, max: 6, cls: 175 },
+    { sub: 5, min: 6, max: 8, cls: 125 }, { sub: 6, min: 8, max: 10, cls: 100 },
+    { sub: 7, min: 10, max: 12, cls: 92.5 }, { sub: 8, min: 12, max: 15, cls: 85 },
+    { sub: 9, min: 15, max: 22.5, cls: 70 }, { sub: 10, min: 22.5, max: 30, cls: 65 },
+    { sub: 11, min: 30, max: Infinity, cls: 60 }
+  ];
+  var SCALE_57310 = [
+    { sub: 1, min: 0, max: 1, cls: 400 }, { sub: 2, min: 1, max: 2, cls: 300 },
+    { sub: 3, min: 2, max: 4, cls: 250 }, { sub: 4, min: 4, max: 6, cls: 175 },
+    { sub: 5, min: 6, max: 8, cls: 125 }, { sub: 6, min: 8, max: 10, cls: 100 },
+    { sub: 7, min: 10, max: 12, cls: 92.5 }, { sub: 8, min: 12, max: 15, cls: 85 },
+    { sub: 9, min: 15, max: 22.5, cls: 70 }, { sub: 10, min: 22.5, max: 30, cls: 65 },
+    { sub: 11, min: 30, max: 35, cls: 60 }, { sub: 12, min: 35, max: 50, cls: 55 },
+    { sub: 13, min: 50, max: Infinity, cls: 50 }
   ];
   var wzResult = null;
 
-  // Open the wizard when the Carrier Information / Commodity Detail section is clicked
-  document.addEventListener('DOMContentLoaded', function () {
-    var table = document.getElementById('commodityTable');
-    var fs = table && table.closest('fieldset');
-    var legend = fs && fs.querySelector('legend');
-    if (legend) {
-      legend.style.cursor = 'pointer';
-      legend.title = 'Click to open the NMFC / Class Wizard';
-      legend.addEventListener('click', function () { openNmfcWizard(); });
-    }
-  });
-  function openNmfcWizard() { document.getElementById('nmfcWiz').classList.add('open'); calcNmfc(); }
+  function palStd() { try { return localStorage.getItem('bolPalletStdLb') || ''; } catch (e) { return ''; } }
+  function savePalStd() {
+    var v = document.getElementById('wzPalStd').value;
+    try { localStorage.setItem('bolPalletStdLb', v); } catch (e) {}
+  }
+
+  var wzRow = null;
+  function openNmfcWizard(row) {
+    wzRow = row || document.querySelector('#commodityTable tbody tr');
+    document.getElementById('wzPalStd').value = palStd();
+    document.getElementById('nmfcWiz').classList.add('open');
+    calcNmfc();
+  }
   function closeNmfcWizard() { document.getElementById('nmfcWiz').classList.remove('open'); }
 
   function calcNmfc() {
-    var v = function (id) { return parseFloat(document.getElementById(id).value); };
-    var qty = v('wzQty'), wt = v('wzWt'), L = v('wzL'), W = v('wzW'), H = v('wzH');
-    var supp = document.getElementById('wzSupp').checked;
+    var n = function (id) { return parseFloat(document.getElementById(id).value); };
+    var qty = n('wzQty'), wt = n('wzWt'), L = n('wzL'), W = n('wzW'), H = n('wzH');
+    var palIncl = document.getElementById('wzPalIncl').checked;
+    var palLb = n('wzPalStd');
+    var isSupp = document.getElementById('wzType').value === 'supp';
     var out = document.getElementById('wzRes');
     var apply = document.getElementById('wzApply');
     wzResult = null; apply.disabled = true;
+
     if (!(qty > 0 && wt > 0 && L > 0 && W > 0 && H > 0)) { out.textContent = 'Enter dims and weight to calculate.'; return; }
+    if (!palIncl && !(palLb > 0)) { out.innerHTML = 'Enter the standard pallet weight (lb) below, since the pallet is not included in the weight.'; return; }
 
+    var perPalletLb = palIncl ? wt : wt + palLb;
+    var totalWt = qty * perPalletLb;
     var cubeFt3 = qty * (L * W * H) / 1728;
-    var totalWt = qty * wt;
     var density = totalWt / cubeFt3;
-    var row = NMFC_73260.filter(function (r) { return density >= r.min && density < r.max; })[0];
+    var scale = isSupp ? SCALE_57310 : SCALE_73260;
+    var row = scale.filter(function (r) { return density >= r.min && density < r.max; })[0];
 
-    var html = 'Total cube: <b>' + cubeFt3.toFixed(1) + ' ft³</b><br>' +
-               'Total weight: <b>' + totalWt.toFixed(0) + ' lb</b><br>' +
+    var html = 'Total weight (with pallet): <b>' + totalWt.toFixed(0) + ' lb</b><br>' +
+               'Total cube: <b>' + cubeFt3.toFixed(1) + ' ft³</b><br>' +
                'Density: <b>' + density.toFixed(2) + ' lb/ft³</b>';
-
-    // Warn when close to a class boundary (measurement error could change the class)
     var warn = '';
-    NMFC_73260.forEach(function (r) {
+    scale.forEach(function (r) {
       if (r.min > 0 && Math.abs(density - r.min) / r.min < 0.05) warn = 'Density is within 5% of the sub ' + r.sub + ' boundary. Re-measure before printing; a small difference changes the class.';
     });
-
-    if (supp) {
-      html += '<br><b>Supplement:</b> the wizard does not fill supplement codes. Look up the NMFC item and class for this supplement.';
-    } else if (row) {
-      html += '<br>NMFC <b>73260 Sub ' + row.sub + '</b> &nbsp; Class <b>' + row.cls + '</b>';
-      wzResult = { nmfc: '73260-' + row.sub, cls: String(row.cls), qty: qty, totalWt: totalWt };
+    if (row) {
+      var nmfc = (isSupp ? '57310' : '73260') + ' Sub ' + row.sub;
+      html += '<br>NMFC <b>' + nmfc + '</b> &nbsp; Class <b>' + row.cls + '</b>';
+      wzResult = { qty: qty, totalWt: totalWt, nmfc: nmfc, cls: String(row.cls), desc: isSupp ? 'Dietary Supplements, NOI' : 'Beverage mix', density: density.toFixed(2) };
       apply.disabled = false;
     }
     if (warn) html += '<div class="warn">' + warn + '</div>';
@@ -1060,16 +1092,58 @@ window.addEventListener('afterprint', function() {
 
   function applyNmfc() {
     if (!wzResult) return;
-    var tr = document.querySelector('#commodityTable tbody tr');
+    var tr = wzRow || document.querySelector('#commodityTable tbody tr');
     if (!tr) { addRow('commodityTable', 9); tr = document.querySelector('#commodityTable tbody tr'); }
-    var inputs = tr.querySelectorAll('input[type=text], textarea.cell-wrap');
-    inputs[0].value = String(wzResult.qty);
-    inputs[1].value = 'PLT';
-    inputs[4].value = wzResult.totalWt.toFixed(0);
-    if (!inputs[6].value.trim()) inputs[6].value = 'Beverage mix';
-    inputs[7].value = wzResult.nmfc;
-    inputs[8].value = wzResult.cls;
+    var ins = tr.querySelectorAll('input[type=text], textarea.cell-wrap');
+    ins[0].value = String(wzResult.qty);
+    ins[1].value = 'PLT';
+    ins[4].value = wzResult.totalWt.toFixed(0);
+    if (!ins[6].value.trim()) ins[6].value = wzResult.desc;
+    ins[7].value = wzResult.nmfc;
+    ins[8].value = wzResult.cls;
     closeNmfcWizard();
   }
+
+
+  // Prompt when someone clicks into an empty NMFC or Class cell
+  var askField = null, askRow = null;
+  function showAsk(input, row) {
+    askField = input; askRow = row;
+    document.getElementById('nmfcAsk').classList.add('open');
+  }
+  function askManual() {
+    document.getElementById('nmfcAsk').classList.remove('open');
+    if (askRow) askRow.dataset.manual = '1';
+    if (askField) { askField.readOnly = false; askField.focus(); }
+  }
+  function askWizard() {
+    document.getElementById('nmfcAsk').classList.remove('open');
+    openNmfcWizard(askRow);
+  }
+  document.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!el.closest || !el.closest('#commodityTable tbody')) return;
+    var td = el.closest('td');
+    if (!td || (td.cellIndex !== 7 && td.cellIndex !== 8)) return;
+    var row = el.closest('tr');
+    if (row.dataset.manual === '1') return;
+    var nmfcEmpty = !row.cells[7].querySelector('input').value.trim();
+    var clsEmpty = !row.cells[8].querySelector('input').value.trim();
+    if (!nmfcEmpty && !clsEmpty) return;
+    el.blur();
+    showAsk(el, row);
+  });
+  // Open the wizard when the Carrier Information / Commodity Detail heading is clicked
+  document.addEventListener('DOMContentLoaded', function () {
+    var table = document.getElementById('commodityTable');
+    var fs = table && table.closest('fieldset');
+    var legend = fs && fs.querySelector('legend');
+    if (legend) {
+      legend.style.cursor = 'pointer';
+      legend.title = 'Click to open the NMFC / Class Wizard';
+      legend.addEventListener('click', openNmfcWizard);
+    }
+  });
 </script>
-</body></html>
+</body>
+</html>
