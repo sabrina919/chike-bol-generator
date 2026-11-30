@@ -119,6 +119,13 @@
     #commodityTable col.expand-col { width: 38% !important; }
     button.danger { display: none !important; }
   }
+
+  @page { size: letter landscape; margin: 0.35in; }
+  @media print {
+    table { width: 100% !important; table-layout: auto !important; }
+    td, th { font-size: 10px !important; padding: 2px 3px !important; word-break: break-word; }
+    textarea { field-sizing: content; }
+  }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.12.1/html2pdf.bundle.min.js"></script></head>
 
@@ -932,4 +939,14 @@ window.addEventListener('afterprint', function() {
 
 
 
+
+<script>
+  // Size every textarea to its full text before printing so nothing is clipped
+  window.addEventListener('beforeprint', function () {
+    document.querySelectorAll('textarea').forEach(function (t) {
+      t.style.height = 'auto';
+      t.style.height = (t.scrollHeight + 6) + 'px';
+    });
+  });
+</script>
 </body></html>

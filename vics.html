@@ -117,6 +117,13 @@
     textarea { height: auto !important; overflow: visible !important; min-height: auto !important; }
     button.danger { display: none !important; }
   }
+
+  @page { size: letter landscape; margin: 0.35in; }
+  @media print {
+    table { width: 100% !important; table-layout: auto !important; }
+    td, th { font-size: 10px !important; padding: 2px 3px !important; word-break: break-word; }
+    textarea { field-sizing: content; }
+  }
 </style>
 </head>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -602,5 +609,15 @@ window.addEventListener('afterprint', function() {
 });
 </script>
 
+
+<script>
+  // Size every textarea to its full text before printing so nothing is clipped
+  window.addEventListener('beforeprint', function () {
+    document.querySelectorAll('textarea').forEach(function (t) {
+      t.style.height = 'auto';
+      t.style.height = (t.scrollHeight + 6) + 'px';
+    });
+  });
+</script>
 </body>
 </html>
